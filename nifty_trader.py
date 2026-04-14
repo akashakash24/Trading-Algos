@@ -64,6 +64,16 @@ WAIT          = 0
 #   USE_VWAP = False →  VWAP check is skipped entirely
 USE_VWAP      = True
 
+# ScalpLine filter:
+#   USE_SUPERLINE = True  →  CE entry requires ScalpLine < 0; PE entry requires ScalpLine > 0
+#                            CE exit  triggered when ScalpLine > 0
+#                            PE exit  triggered when ScalpLine < 0
+#   USE_SUPERLINE = False →  ScalpLine check skipped entirely
+USE_SUPERLINE       = True
+SUPERLINE_PERIOD    = 100   # mainperiod  (double-SMA base)
+SUPERLINE_SIGNAL    = 7     # signalperiod (fast SMA)
+SUPERLINE_PCT       = 1.0   # percent band width (%)
+
 # VWAP volume fallback: futures candles used when spot has no volume
 FUT_SYMBOL  = "NIFTY26APR13FUT"
 FUT_SEGMENT = GrowwAPI.SEGMENT_FNO
@@ -325,6 +335,50 @@ def is_bullish_engulfing(candles):
     po, pc = float(prev[1]), float(prev[4])
     co, cc = float(curr[1]), float(curr[4])
     return pc < po and cc > co and co <= pc and cc >= po
+
+
+def calculate_scalp_line(candles, main_period=100, signal_period=7, percent=1.0):
+    """
+    ScalpLine indicator — Python port of Pine Script logic:
+
+      MA         = ta.sma(ta.sma(close, ceil(main_period/2)), floor(main_period/2)+1)
+      ssMA       = MA  if MA > close + MA*percent/100
+                   MA  if MA < close - MA*percent/100
+                   else close
+      signalline = ta.sma(close, signal_period)
+      ScalpLine  = signalline - ssMA
+
+    ScalpLine < 0  →  bearish bias  (favour CE entry / PE exit)
+    ScalpLine > 0  →  bullish bias  (favour PE entry / CE exit)
+
+    Returns float for the last bar, or None if insufficient data.
+    """
+    import math
+    try:
+        closes = [float(c[4]) for c in candles]
+    except (IndexError, TypeError, ValueError):
+        return None
+    n = len(closes)
+    p1 = math.ceil(main_period / 2)
+    p2 = math.floor(main_period / 2) + 1
+    min_bars = p1 + p2 - 1
+    if n < max(min_bars, signal_period):
+        return None
+    # First SMA series — need the last p2 values
+    sma1_series = []
+    for i in range(p1 - 1, n):
+        sma1_series.append(sum(closes[i - p1 + 1 : i + 1]) / p1)
+    if len(sma1_series) < p2:
+        return None
+    # MA = SMA of last p2 values of sma1_series
+    ma = sum(sma1_series[-p2:]) / p2
+    # ssMA: sticky MA — only moves when price deviates by > percent%
+    last_close = closes[-1]
+    band = ma * percent / 100.0
+    ss_ma = ma if (ma > last_close + band or ma < last_close - band) else last_close
+    # signalline = SMA(close, signal_period)
+    signal_line = sum(closes[-signal_period:]) / signal_period
+    return signal_line - ss_ma
 
 
 def atm_strike(price):
@@ -647,6 +701,11 @@ def main():
             if ltp > orb_high or ltp < orb_low:
                 orb_breached = True
 
+            # ScalpLine
+            scalp_line = (calculate_scalp_line(candles_5m, SUPERLINE_PERIOD,
+                                               SUPERLINE_SIGNAL, SUPERLINE_PCT)
+                          if USE_SUPERLINE else None)
+
             # display strings
             src_tag  = "[SPOT]"
             vwap_str = f"{vwap:.2f}{src_tag}" if vwap > 0 else f"N/A{src_tag}"
@@ -654,12 +713,14 @@ def main():
                         else f"warming{src_tag}")
             st3_str  = (f"{st3_val:.2f}({st3_dir}){src_tag}" if st3_val is not None
                         else f"warming{src_tag}")
+            sl_str   = (f"SL:{scalp_line:+.4f}" if scalp_line is not None
+                        else ("SL:warming" if USE_SUPERLINE else "SL:OFF"))
             pos_str  = f"{position}@{pos_symbol}" if position else "FLAT"
             orb_str  = (f"ORB H:{orb_high:.0f}/L:{orb_low:.0f} "
                         f"[{'BREACHED' if orb_breached else '-'}]")
 
             print(f"[{now.strftime('%H:%M:%S')}] LTP:{ltp:.2f} ATM:{atm} "
-                  f"VWAP:{vwap_str} ST5:{st5_str} ST3:{st3_str} {orb_str} POS:{pos_str}")
+                  f"VWAP:{vwap_str} ST5:{st5_str} ST3:{st3_str} {sl_str} {orb_str} POS:{pos_str}")
 
             # ── EXIT logic ────────────────────────────────────────────────────
             if position is not None:
@@ -670,12 +731,16 @@ def main():
                         exit_reason = "Bearish engulfing (5m)"
                     elif st3_dir == "SELL" and prev_3m_dir == "BUY":
                         exit_reason = "3m ST turned RED (SELL)"
+                    elif USE_SUPERLINE and scalp_line is not None and scalp_line > 0:
+                        exit_reason = f"ScalpLine > 0 ({scalp_line:+.4f}) — CE exit"
 
                 elif position == "PE":
                     if is_bullish_engulfing(candles_5m):
                         exit_reason = "Bullish engulfing (5m)"
                     elif st3_dir == "BUY" and prev_3m_dir == "SELL":
                         exit_reason = "3m ST turned GREEN (BUY)"
+                    elif USE_SUPERLINE and scalp_line is not None and scalp_line < 0:
+                        exit_reason = f"ScalpLine < 0 ({scalp_line:+.4f}) — PE exit"
 
                 if exit_reason:
                     # ── P&L calculation ───────────────────────────────────────
@@ -753,7 +818,13 @@ def main():
                         ce_exit_now = is_bearish_engulfing(candles_5m) or st3_dir == "SELL"
                         pe_exit_now = is_bullish_engulfing(candles_5m) or st3_dir == "BUY"
 
-                        if orb_breached and vwap_ce_ok and ce_st5_ok and not ce_exit_now:
+                        # ScalpLine entry filter
+                        sl_ce_ok = (not USE_SUPERLINE or
+                                    (scalp_line is not None and scalp_line < 0))
+                        sl_pe_ok = (not USE_SUPERLINE or
+                                    (scalp_line is not None and scalp_line > 0))
+
+                        if orb_breached and vwap_ce_ok and ce_st5_ok and sl_ce_ok and not ce_exit_now:
                             sym     = get_option_symbol(groww, atm, "CE")
                             opt_ltp = get_option_ltp(groww, sym)
                             lots    = calc_lots(opt_ltp, current_capital)
@@ -769,7 +840,7 @@ def main():
                                 pos_option_entry_ltp = opt_ltp
                                 first_trade_done = True
 
-                        elif orb_breached and vwap_pe_ok and pe_st5_ok and not pe_exit_now:
+                        elif orb_breached and vwap_pe_ok and pe_st5_ok and sl_pe_ok and not pe_exit_now:
                             sym     = get_option_symbol(groww, atm, "PE")
                             opt_ltp = get_option_ltp(groww, sym)
                             lots    = calc_lots(opt_ltp, current_capital)
@@ -797,7 +868,13 @@ def main():
                             ce_exit_now = is_bearish_engulfing(candles_5m) or st3_dir == "SELL"
                             pe_exit_now = is_bullish_engulfing(candles_5m) or st3_dir == "BUY"
 
-                            if ce_ok and not ce_exit_now:
+                            # ScalpLine entry filter
+                            sl_ce_ok = (not USE_SUPERLINE or
+                                        (scalp_line is not None and scalp_line < 0))
+                            sl_pe_ok = (not USE_SUPERLINE or
+                                        (scalp_line is not None and scalp_line > 0))
+
+                            if ce_ok and sl_ce_ok and not ce_exit_now:
                                 sym     = get_option_symbol(groww, atm, "CE")
                                 opt_ltp = get_option_ltp(groww, sym)
                                 lots    = calc_lots(opt_ltp, current_capital)
@@ -811,7 +888,7 @@ def main():
                                     position, pos_symbol, pos_entry_ltp, pos_qty = "CE", sym, ltp, qty
                                     pos_option_entry_ltp = opt_ltp
 
-                            elif pe_ok and not pe_exit_now:
+                            elif pe_ok and sl_pe_ok and not pe_exit_now:
                                 sym     = get_option_symbol(groww, atm, "PE")
                                 opt_ltp = get_option_ltp(groww, sym)
                                 lots    = calc_lots(opt_ltp, current_capital)
