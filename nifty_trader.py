@@ -28,8 +28,8 @@ import warnings
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 # ── credentials ───────────────────────────────────────────────────────────────
-API_KEY = "eyJraWQiOiJaTUtjVXciLCJhbGciOiJFUzI1NiJ9.eyJleHAiOjI1NjQ0NDc5NDQsImlhdCI6MTc3NjA0Nzk0NCwibmJmIjoxNzc2MDQ3OTQ0LCJzdWIiOiJ7XCJ0b2tlblJlZklkXCI6XCIwYmM3N2VmZi0xZDc2LTQ3Y2EtYjlkNy0wMGUzMmNiMmJlYTJcIixcInZlbmRvckludGVncmF0aW9uS2V5XCI6XCJlMzFmZjIzYjA4NmI0MDZjODg3NGIyZjZkODQ5NTMxM1wiLFwidXNlckFjY291bnRJZFwiOlwiMjAwMzMwNzEtM2Q2OS00NTZmLWFkYTYtNzM3YmMwYzE4ZjI4XCIsXCJkZXZpY2VJZFwiOlwiZDM2NmM2MzItZjJmZC01MmQxLWEyNDktNGU5M2RlNjJkMGM5XCIsXCJzZXNzaW9uSWRcIjpcImNmY2NlNTg1LWFjZTEtNDdlZC1iOTBmLTM5ZGM0OGNiMGExOFwiLFwiYWRkaXRpb25hbERhdGFcIjpcIno1NC9NZzltdjE2WXdmb0gvS0EwYk43amd3N2Z5S1k2ZExmb0NwV0h1M1JSTkczdTlLa2pWZDNoWjU1ZStNZERhWXBOVi9UOUxIRmtQejFFQisybTdRPT1cIixcInJvbGVcIjpcImF1dGgtdG90cFwiLFwic291cmNlSXBBZGRyZXNzXCI6XCIyNDAxOjQ5MDA6ODk0YzphYWE1OjFiODpiMTEyOjEzY2Y6MmExNywxNzIuNzAuMjE4Ljc3LDM1LjI0MS4yMy4xMjNcIixcInR3b0ZhRXhwaXJ5VHNcIjoyNTY0NDQ3OTQ0ODk4LFwidmVuZG9yTmFtZVwiOlwiZ3Jvd3dBcGlcIn0iLCJpc3MiOiJhcGV4LWF1dGgtcHJvZC1hcHAifQ.iWa64zey4tDfZrOZtnUK7h9YQBjd4tR8IdZcj14cU-sC0UvoIogQ2cHZT78Gwuu4dB_6YoUpv9DESpWT3vQgWA"
-API_SECRET = "XPgPhQ(gfnpSqIKpVq)h0zK#a&PWhY1("
+API_KEY = "eyJraWQiOiJaTUtjVXciLCJhbGciOiJFUzI1NiJ9.eyJleHAiOjI1NjQ2MjAzODgsImlhdCI6MTc3NjIyMDM4OCwibmJmIjoxNzc2MjIwMzg4LCJzdWIiOiJ7XCJ0b2tlblJlZklkXCI6XCJmNjg0ZmJlZC03YmNmLTRlNjUtOTdjYi01MTFjOTMxZmFkYWRcIixcInZlbmRvckludGVncmF0aW9uS2V5XCI6XCJlMzFmZjIzYjA4NmI0MDZjODg3NGIyZjZkODQ5NTMxM1wiLFwidXNlckFjY291bnRJZFwiOlwiMjAwMzMwNzEtM2Q2OS00NTZmLWFkYTYtNzM3YmMwYzE4ZjI4XCIsXCJkZXZpY2VJZFwiOlwiZDM2NmM2MzItZjJmZC01MmQxLWEyNDktNGU5M2RlNjJkMGM5XCIsXCJzZXNzaW9uSWRcIjpcIjRlMDg4NGMwLTk2ZDctNGM1NC1iMjNmLWI1OTVlZDY4Y2I0NVwiLFwiYWRkaXRpb25hbERhdGFcIjpcIno1NC9NZzltdjE2WXdmb0gvS0EwYk43amd3N2Z5S1k2ZExmb0NwV0h1M1JSTkczdTlLa2pWZDNoWjU1ZStNZERhWXBOVi9UOUxIRmtQejFFQisybTdRPT1cIixcInJvbGVcIjpcImF1dGgtdG90cFwiLFwic291cmNlSXBBZGRyZXNzXCI6XCIyNDAxOjQ5MDA6MWNiOTo3YjQ2OjlkNzE6MzhmYjozYjgxOmM4NjAsMTcyLjcwLjIxOC4yNCwzNS4yNDEuMjMuMTIzXCIsXCJ0d29GYUV4cGlyeVRzXCI6MjU2NDYyMDM4ODY1MixcInZlbmRvck5hbWVcIjpcImdyb3d3QXBpXCJ9IiwiaXNzIjoiYXBleC1hdXRoLXByb2QtYXBwIn0.eSkLsB0bfFSIjTS_oC1xAwwZc6_tgQhaJxs1mJxkTfrnZNXZaAhdNhdY4O_-bhRYuFkQWUHNtGP6a4hajPPBTw"
+API_SECRET = "e43Ab-Y)ergCV431f!rr-!$c3PA42svb"
 
 
 # ── config ────────────────────────────────────────────────────────────────────
@@ -69,10 +69,12 @@ USE_VWAP      = True
 #                            CE exit  triggered when ScalpLine > 0
 #                            PE exit  triggered when ScalpLine < 0
 #   USE_SUPERLINE = False →  ScalpLine check skipped entirely
-USE_SUPERLINE       = True
-SUPERLINE_PERIOD    = 100   # mainperiod  (double-SMA base)
-SUPERLINE_SIGNAL    = 7     # signalperiod (fast SMA)
-SUPERLINE_PCT       = 1.0   # percent band width (%)
+USE_SUPERLINE          = True
+SUPERLINE_PERIOD       = 100   # mainperiod  (double-SMA base)
+SUPERLINE_SIGNAL       = 7     # signalperiod (fast SMA)
+SUPERLINE_PCT          = 1.0   # percent band width (%)
+SUPERLINE_LOOKBACK_DAYS = 3    # days of 5m history to fetch for ScalpLine warmup
+                                # 3 days ≈ 225 bars, enough for period=100
 
 # VWAP volume fallback: futures candles used when spot has no volume
 FUT_SYMBOL  = "NIFTY26APR13FUT"
@@ -433,6 +435,28 @@ def get_futures_candles(groww, interval_min, now):
         return []
 
 
+def get_scalp_candles(groww, interval_min, now, lookback_days=3):
+    """
+    Fetch NIFTY spot candles going back `lookback_days` calendar days.
+    Used to warm up ScalpLine which needs SUPERLINE_PERIOD bars of history.
+    3 trading days × ~75 bars/day ≈ 225 bars, enough for period=100.
+    """
+    start = now - timedelta(days=lookback_days)
+    try:
+        r = groww.get_historical_candle_data(
+            trading_symbol=IDX_SYMBOL,
+            exchange=EXCHANGE,
+            segment=GrowwAPI.SEGMENT_CASH,
+            start_time=fmt_ts(start),
+            end_time=fmt_ts(now),
+            interval_in_minutes=interval_min,
+        )
+        return r.get("candles", []) if isinstance(r, dict) else (r or [])
+    except Exception as e:
+        log(f"ScalpLine candle error ({interval_min}m, {lookback_days}d): {e}")
+        return []
+
+
 def get_orb_candle(groww, now):
     """
     Opening range candle 9:15-9:30 from NIFTY spot.
@@ -588,6 +612,7 @@ def main():
     last_3m_cb            = None
     candles_5m            = []
     candles_3m            = []
+    candles_scalp         = []         # multi-day 5m candles for ScalpLine warmup
     vwap_candles_5m       = []         # spot or futures, whichever has volume
     prev_3m_dir           = None
     prev_st5_dir          = None
@@ -615,6 +640,7 @@ def main():
                 vwap_candles_5m    = []
                 last_5m_cb         = None
                 last_3m_cb         = None
+                candles_scalp      = []
                 orb_high           = None
                 orb_low            = None
                 orb_breached       = False
@@ -651,7 +677,9 @@ def main():
             # ── refresh 5m candles ────────────────────────────────────────────
             cb5 = candle_boundary(now, INTERVAL_5M)
             if last_5m_cb is None or cb5 != last_5m_cb:
-                candles_5m = get_spot_candles(groww, INTERVAL_5M, now)
+                candles_5m    = get_spot_candles(groww, INTERVAL_5M, now)
+                candles_scalp = get_scalp_candles(groww, INTERVAL_5M, now,
+                                                  SUPERLINE_LOOKBACK_DAYS)
                 last_5m_cb = cb5
                 if has_volume(candles_5m):
                     vwap_candles_5m = candles_5m
@@ -701,8 +729,8 @@ def main():
             if ltp > orb_high or ltp < orb_low:
                 orb_breached = True
 
-            # ScalpLine
-            scalp_line = (calculate_scalp_line(candles_5m, SUPERLINE_PERIOD,
+            # ScalpLine — uses multi-day candles so it's warmed up from the start
+            scalp_line = (calculate_scalp_line(candles_scalp, SUPERLINE_PERIOD,
                                                SUPERLINE_SIGNAL, SUPERLINE_PCT)
                           if USE_SUPERLINE else None)
 
