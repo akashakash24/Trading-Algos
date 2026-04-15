@@ -64,6 +64,11 @@ WAIT          = 0
 #   USE_VWAP = False →  VWAP check is skipped entirely
 USE_VWAP      = True
 
+# ORB filter:
+#   USE_ORB = True  →  first trade requires LTP to have breached ORB high or low (default)
+#   USE_ORB = False →  ORB breach check skipped; entries allowed immediately from 9:30
+USE_ORB                = False
+
 # ScalpLine filter:
 #   USE_SUPERLINE = True  →  CE entry requires ScalpLine < 0; PE entry requires ScalpLine > 0
 #                            CE exit  triggered when ScalpLine > 0
@@ -75,9 +80,10 @@ SUPERLINE_SIGNAL       = 7     # signalperiod (fast SMA)
 SUPERLINE_PCT          = 1.0   # percent band width (%)
 SUPERLINE_LOOKBACK_DAYS = 3    # days of 5m history to fetch for ScalpLine warmup
                                 # 3 days ≈ 225 bars, enough for period=100
+ST_WARMUP_LOOKBACK_DAYS = 3    # days of 5m/3m history to pre-fetch so ST is ready at 9:30
 
 # VWAP volume fallback: futures candles used when spot has no volume
-FUT_SYMBOL  = "NIFTY26APR13FUT"
+FUT_SYMBOL  = "NIFTY26APR21FUT"
 FUT_SEGMENT = GrowwAPI.SEGMENT_FNO
 
 IST = pytz.timezone("Asia/Calcutta")
@@ -612,10 +618,12 @@ def main():
     last_3m_cb            = None
     candles_5m            = []
     candles_3m            = []
-    candles_scalp         = []         # multi-day 5m candles for ScalpLine warmup
+    candles_scalp         = []         # multi-day 5m candles for ScalpLine + ST5 warmup
+    candles_scalp_3m      = []         # multi-day 3m candles for ST3 warmup
     vwap_candles_5m       = []         # spot or futures, whichever has volume
     prev_3m_dir           = None
     prev_st5_dir          = None
+    hist_fetched          = False      # True once pre-9:30 warmup fetch is done
     orb_high              = None
     orb_low               = None
     orb_breached          = False      # sticky: True once LTP breaks ORB high or low, stays True all day
@@ -641,6 +649,8 @@ def main():
                 last_5m_cb         = None
                 last_3m_cb         = None
                 candles_scalp      = []
+                candles_scalp_3m   = []
+                hist_fetched       = False
                 orb_high           = None
                 orb_low            = None
                 orb_breached       = False
@@ -661,6 +671,16 @@ def main():
             # ── wait until 9:30 (ORB candle closes) ──────────────────────────
             if now < ts:
                 wait = (ts - now).total_seconds()
+                # Pre-fetch multi-day candles once so Supertrend is warmed up by 9:30
+                if not hist_fetched and now >= mo:
+                    log("Pre-fetching historical candles for Supertrend warmup (before 9:30)...")
+                    candles_scalp    = get_scalp_candles(groww, INTERVAL_5M, now,
+                                                         SUPERLINE_LOOKBACK_DAYS)
+                    candles_scalp_3m = get_scalp_candles(groww, INTERVAL_3M, now,
+                                                         SUPERLINE_LOOKBACK_DAYS)
+                    hist_fetched = True
+                    log(f"ST warmup ready: {len(candles_scalp)} x 5m bars, "
+                        f"{len(candles_scalp_3m)} x 3m bars loaded.")
                 log(f"Waiting for ORB candle to close at 9:30... ({wait:.0f}s)")
                 time.sleep(min(wait, 10))
                 continue
@@ -694,7 +714,9 @@ def main():
             # ── refresh 3m candles ────────────────────────────────────────────
             cb3 = candle_boundary(now, INTERVAL_3M)
             if last_3m_cb is None or cb3 != last_3m_cb:
-                candles_3m = get_spot_candles(groww, INTERVAL_3M, now)
+                candles_3m       = get_spot_candles(groww, INTERVAL_3M, now)
+                candles_scalp_3m = get_scalp_candles(groww, INTERVAL_3M, now,
+                                                     SUPERLINE_LOOKBACK_DAYS)
                 last_3m_cb = cb3
 
             # ── live index LTP ────────────────────────────────────────────────
@@ -709,7 +731,8 @@ def main():
             # Pine Script Supertrend
             #st5_val, st5_d, st5_dir = pine_supertrend(candles_5m, ST5_FACTOR, ST5_PERIOD)
             #st3_val, st3_d, st3_dir = pine_supertrend(candles_3m, ST3_FACTOR, ST3_PERIOD)
-            st5_df = supertrend1(candles_5m, atr_period=ST5_PERIOD, multiplier=ST5_FACTOR)
+            # Use multi-day candles so Supertrend is warmed up from the first bar at 9:30
+            st5_df = supertrend1(candles_scalp, atr_period=ST5_PERIOD, multiplier=ST5_FACTOR)
             if st5_df is not None:
                 st5_val = st5_df["supertrend"].iloc[-1]
                 st5_d   = st5_df["trend"].iloc[-1]
@@ -717,7 +740,7 @@ def main():
             else:
                 st5_val, st5_d, st5_dir = None, None, None
 
-            st3_df = supertrend1(candles_3m, atr_period=ST3_PERIOD, multiplier=ST3_FACTOR)
+            st3_df = supertrend1(candles_scalp_3m, atr_period=ST3_PERIOD, multiplier=ST3_FACTOR)
             if st3_df is not None:
                 st3_val = st3_df["supertrend"].iloc[-1]
                 st3_d   = st3_df["trend"].iloc[-1]
@@ -742,10 +765,24 @@ def main():
             st3_str  = (f"{st3_val:.2f}({st3_dir}){src_tag}" if st3_val is not None
                         else f"warming{src_tag}")
             sl_str   = (f"SL:{scalp_line:+.4f}" if scalp_line is not None
-                        else ("SL:warming" if USE_SUPERLINE else "SL:OFF"))
+                        else ("SL:warming(pass)" if USE_SUPERLINE else "SL:OFF"))
+            if USE_SUPERLINE and scalp_line is None:
+                import math as _math
+                _p1 = _math.ceil(SUPERLINE_PERIOD / 2)
+                _p2 = _math.floor(SUPERLINE_PERIOD / 2) + 1
+                _need = _p1 + _p2 - 1          # = SUPERLINE_PERIOD bars
+                _have = len(candles_scalp)
+                _eta  = max(0, _need - _have)   # bars still needed
+                log(f"ScalpLine warming — {_have}/{_need} bars "
+                    f"({_eta} more x 5m ≈ {_eta * 5} min) — SL filter bypassed (pass-through)")
             pos_str  = f"{position}@{pos_symbol}" if position else "FLAT"
-            orb_str  = (f"ORB H:{orb_high:.0f}/L:{orb_low:.0f} "
-                        f"[{'BREACHED' if orb_breached else '-'}]")
+            if not USE_ORB:
+                orb_str = "ORB:OFF"
+            elif orb_high is not None:
+                orb_str = (f"ORB H:{orb_high:.0f}/L:{orb_low:.0f} "
+                           f"[{'BREACHED' if orb_breached else '-'}]")
+            else:
+                orb_str = "ORB:-"
 
             print(f"[{now.strftime('%H:%M:%S')}] LTP:{ltp:.2f} ATM:{atm} "
                   f"VWAP:{vwap_str} ST5:{st5_str} ST3:{st3_str} {sl_str} {orb_str} POS:{pos_str}")
@@ -819,7 +856,7 @@ def main():
                 _nt_tag   = f"no-new-trade={'OK' if _nt else f'BLOCKED(>{NO_NEW_TRADE_H:02d}:{NO_NEW_TRADE_M:02d})'}"
                 print(f"         → entry_check: mkt={'OPEN' if _mc else 'CLOSED'} "
                       f"last_close={_lc_str} {_vwap_tag} {_nt_tag} "
-                      f"ORB={'BREACHED' if orb_breached else '-'} "
+                      f"ORB={'OFF' if not USE_ORB else ('BREACHED' if orb_breached else '-')} "
                       f"1st={'done' if first_trade_done else 'pending'} signal={_side} "
                       f"capital=₹{current_capital:,.0f}")
 
@@ -846,13 +883,11 @@ def main():
                         ce_exit_now = is_bearish_engulfing(candles_5m) or st3_dir == "SELL"
                         pe_exit_now = is_bullish_engulfing(candles_5m) or st3_dir == "BUY"
 
-                        # ScalpLine entry filter
-                        sl_ce_ok = (not USE_SUPERLINE or
-                                    (scalp_line is not None and scalp_line < 0))
-                        sl_pe_ok = (not USE_SUPERLINE or
-                                    (scalp_line is not None and scalp_line > 0))
+                        # ScalpLine entry filter — if still warming, bypass (pass-through)
+                        sl_ce_ok = (not USE_SUPERLINE or scalp_line is None or scalp_line < 0)
+                        sl_pe_ok = (not USE_SUPERLINE or scalp_line is None or scalp_line > 0)
 
-                        if orb_breached and vwap_ce_ok and ce_st5_ok and sl_ce_ok and not ce_exit_now:
+                        if (not USE_ORB or orb_breached) and vwap_ce_ok and ce_st5_ok and sl_ce_ok and not ce_exit_now:
                             sym     = get_option_symbol(groww, atm, "CE")
                             opt_ltp = get_option_ltp(groww, sym)
                             lots    = calc_lots(opt_ltp, current_capital)
@@ -868,7 +903,7 @@ def main():
                                 pos_option_entry_ltp = opt_ltp
                                 first_trade_done = True
 
-                        elif orb_breached and vwap_pe_ok and pe_st5_ok and sl_pe_ok and not pe_exit_now:
+                        elif (not USE_ORB or orb_breached) and vwap_pe_ok and pe_st5_ok and sl_pe_ok and not pe_exit_now:
                             sym     = get_option_symbol(groww, atm, "PE")
                             opt_ltp = get_option_ltp(groww, sym)
                             lots    = calc_lots(opt_ltp, current_capital)
@@ -896,11 +931,9 @@ def main():
                             ce_exit_now = is_bearish_engulfing(candles_5m) or st3_dir == "SELL"
                             pe_exit_now = is_bullish_engulfing(candles_5m) or st3_dir == "BUY"
 
-                            # ScalpLine entry filter
-                            sl_ce_ok = (not USE_SUPERLINE or
-                                        (scalp_line is not None and scalp_line < 0))
-                            sl_pe_ok = (not USE_SUPERLINE or
-                                        (scalp_line is not None and scalp_line > 0))
+                            # ScalpLine entry filter — if still warming, bypass (pass-through)
+                            sl_ce_ok = (not USE_SUPERLINE or scalp_line is None or scalp_line < 0)
+                            sl_pe_ok = (not USE_SUPERLINE or scalp_line is None or scalp_line > 0)
 
                             if ce_ok and sl_ce_ok and not ce_exit_now:
                                 sym     = get_option_symbol(groww, atm, "CE")
