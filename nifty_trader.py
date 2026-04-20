@@ -43,6 +43,15 @@ CAPITAL       = 10_000          # fixed capital per trade for position sizing (�
 NO_NEW_TRADE_H = 14             # hour   (24h, IST)
 NO_NEW_TRADE_M = 30              # minute
 
+# Trailing Stop-Loss on option LTP
+#   TRAIL_ACTIVATE  : option must gain this many points from entry before TSL activates
+#   TRAIL_STEP      : TSL moves up every this many points of further gain
+#   TRAIL_BUFFER    : TSL is set (trigger - TRAIL_BUFFER) points below the trigger
+#   Example: entry=175, activate at 175+12=187 → TSL=185; next trigger 197 → TSL=195
+TRAIL_ACTIVATE  = 12    # points gain to activate trailing SL
+TRAIL_STEP      = 10    # points of further gain to move TSL up
+TRAIL_BUFFER    = 2     # TSL = trigger_price - TRAIL_BUFFER
+
 ATM_STEP      = 50
 POLL_SEC      = 5
 INTERVAL_5M   = 5
@@ -598,6 +607,12 @@ def main():
     pos_entry_ltp         = None
     pos_option_entry_ltp  = None       # option LTP at entry (for P&L calc)
     pos_qty               = None
+    trail_sl              = None       # current trailing SL price (None = not yet activated)
+    trail_next_trigger    = None       # next option LTP level that moves TSL up
+    last_exit_direction   = None       # "CE" or "PE" — direction of last exit
+    last_exit_st5_dir     = None       # ST5 direction at the time of last exit
+    reentry_blocked_ce    = False      # True until a fresh ST5 BUY flip occurs after CE exit
+    reentry_blocked_pe    = False      # True until a fresh ST5 SELL flip occurs after PE exit
     last_5m_cb            = None
     last_3m_cb            = None
     candles_5m            = []
@@ -777,17 +792,40 @@ def main():
             if position is not None:
                 exit_reason = None
 
-                if position == "CE":
-                    if st3_dir == "SELL" and prev_3m_dir == "BUY":
-                        exit_reason = "3m ST turned RED (SELL)"
-                    elif SUPERLINE_MODE in ("EXIT_ONLY", "BOTH") and scalp_line is not None and scalp_line > 0:
-                        exit_reason = f"ScalpLine > 0 ({scalp_line:+.4f}) — CE exit"
+                # ── Trailing SL: update on every tick ────────────────────────
+                cur_opt_ltp = get_option_ltp(groww, pos_symbol)
+                if cur_opt_ltp is not None and pos_option_entry_ltp is not None:
+                    if trail_sl is None:
+                        # TSL not yet active — check if activation threshold reached
+                        if cur_opt_ltp >= pos_option_entry_ltp + TRAIL_ACTIVATE:
+                            trail_sl           = pos_option_entry_ltp + TRAIL_ACTIVATE - TRAIL_BUFFER
+                            trail_next_trigger = pos_option_entry_ltp + TRAIL_ACTIVATE + TRAIL_STEP
+                            log(f"TSL ACTIVATED | opt_ltp:{cur_opt_ltp:.2f} "
+                                f"entry:{pos_option_entry_ltp:.2f} "
+                                f"TSL set to {trail_sl:.2f} | next trigger {trail_next_trigger:.2f}")
+                    else:
+                        # TSL active — ratchet up if next trigger hit
+                        while cur_opt_ltp >= trail_next_trigger:
+                            trail_sl           += TRAIL_STEP
+                            trail_next_trigger += TRAIL_STEP
+                            log(f"TSL RAISED | opt_ltp:{cur_opt_ltp:.2f} "
+                                f"TSL → {trail_sl:.2f} | next trigger {trail_next_trigger:.2f}")
+                        # Check if TSL hit
+                        if cur_opt_ltp <= trail_sl:
+                            exit_reason = f"Trailing SL hit ({cur_opt_ltp:.2f} ≤ TSL {trail_sl:.2f})"
 
-                elif position == "PE":
-                    if st3_dir == "BUY" and prev_3m_dir == "SELL":
-                        exit_reason = "3m ST turned GREEN (BUY)"
-                    elif SUPERLINE_MODE in ("EXIT_ONLY", "BOTH") and scalp_line is not None and scalp_line < 0:
-                        exit_reason = f"ScalpLine < 0 ({scalp_line:+.4f}) — PE exit"
+                if exit_reason is None:
+                    if position == "CE":
+                        if st3_dir == "SELL" and prev_3m_dir == "BUY":
+                            exit_reason = "3m ST turned RED (SELL)"
+                        elif SUPERLINE_MODE in ("EXIT_ONLY", "BOTH") and scalp_line is not None and scalp_line > 0:
+                            exit_reason = f"ScalpLine > 0 ({scalp_line:+.4f}) — CE exit"
+
+                    elif position == "PE":
+                        if st3_dir == "BUY" and prev_3m_dir == "SELL":
+                            exit_reason = "3m ST turned GREEN (BUY)"
+                        elif SUPERLINE_MODE in ("EXIT_ONLY", "BOTH") and scalp_line is not None and scalp_line < 0:
+                            exit_reason = f"ScalpLine < 0 ({scalp_line:+.4f}) — PE exit"
 
                 if exit_reason:
                     # ── P&L calculation ───────────────────────────────────────
@@ -811,11 +849,26 @@ def main():
                             f"Qty: {pos_qty} | P&L: N/A (LTP unavailable)")
                     place_market_order(groww, pos_symbol, GrowwAPI.TRANSACTION_TYPE_SELL,
                                        quantity=pos_qty)
+                    # ── block re-entry in same direction until fresh momentum ─
+                    if position == "CE":
+                        reentry_blocked_ce = True
+                        log("Re-entry CE BLOCKED — waiting for fresh ST5 BUY flip")
+                    elif position == "PE":
+                        reentry_blocked_pe = True
+                        log("Re-entry PE BLOCKED — waiting for fresh ST5 SELL flip")
                     position             = None
                     pos_symbol           = None
                     pos_entry_ltp        = None
                     pos_option_entry_ltp = None
                     pos_qty              = None
+                    trail_sl             = None
+                    trail_next_trigger   = None
+
+                else:
+                    # No exit — show TSL status in log
+                    if trail_sl is not None and cur_opt_ltp is not None:
+                        print(f"         → TSL active: opt_ltp={cur_opt_ltp:.2f}  "
+                              f"TSL={trail_sl:.2f}  next_trigger={trail_next_trigger:.2f}")
 
             # ── ENTRY logic ───────────────────────────────────────────────────
             market_close    = now.replace(hour=MARKET_CLOSE_H, minute=MARKET_CLOSE_M,
@@ -845,9 +898,17 @@ def main():
             if position is None and now < market_close and now < no_new_trade_at and len(candles_5m) >= 2:
                 last_close = float(candles_5m[-1][4])
 
-                # ST5 flip detection (used when WAIT=1)
+                # ST5 flip detection (used when WAIT=1 and re-entry unblock)
                 st5_flipped_buy  = (st5_dir == "BUY"  and prev_st5_dir == "SELL")
                 st5_flipped_sell = (st5_dir == "SELL" and prev_st5_dir == "BUY")
+
+                # ── Lift re-entry block on fresh ST5 flip ─────────────────────
+                if reentry_blocked_ce and st5_flipped_buy:
+                    reentry_blocked_ce = False
+                    log("Re-entry CE UNBLOCKED — fresh ST5 BUY flip detected")
+                if reentry_blocked_pe and st5_flipped_sell:
+                    reentry_blocked_pe = False
+                    log("Re-entry PE UNBLOCKED — fresh ST5 SELL flip detected")
 
                 if vwap > 0 or not USE_VWAP:
                     if not first_trade_done:
@@ -870,7 +931,7 @@ def main():
                         sl_ce_ok = (not _sl_entry or scalp_line is None or scalp_line < 0)
                         sl_pe_ok = (not _sl_entry or scalp_line is None or scalp_line > 0)
 
-                        if (not USE_ORB or orb_breached) and vwap_ce_ok and ce_st5_ok and sl_ce_ok and not ce_exit_now:
+                        if (not USE_ORB or orb_breached) and vwap_ce_ok and ce_st5_ok and sl_ce_ok and not ce_exit_now and not reentry_blocked_ce:
                             sym     = get_option_symbol(groww, atm, "CE")
                             opt_ltp = get_option_ltp(groww, sym)
                             lots    = calc_lots(opt_ltp, current_capital)
@@ -886,7 +947,7 @@ def main():
                                 pos_option_entry_ltp = opt_ltp
                                 first_trade_done = True
 
-                        elif (not USE_ORB or orb_breached) and vwap_pe_ok and pe_st5_ok and sl_pe_ok and not pe_exit_now:
+                        elif (not USE_ORB or orb_breached) and vwap_pe_ok and pe_st5_ok and sl_pe_ok and not pe_exit_now and not reentry_blocked_pe:
                             sym     = get_option_symbol(groww, atm, "PE")
                             opt_ltp = get_option_ltp(groww, sym)
                             lots    = calc_lots(opt_ltp, current_capital)
@@ -919,7 +980,7 @@ def main():
                             sl_ce_ok = (not _sl_entry or scalp_line is None or scalp_line < 0)
                             sl_pe_ok = (not _sl_entry or scalp_line is None or scalp_line > 0)
 
-                            if ce_ok and sl_ce_ok and not ce_exit_now:
+                            if ce_ok and sl_ce_ok and not ce_exit_now and not reentry_blocked_ce:
                                 sym     = get_option_symbol(groww, atm, "CE")
                                 opt_ltp = get_option_ltp(groww, sym)
                                 lots    = calc_lots(opt_ltp, current_capital)
@@ -933,7 +994,7 @@ def main():
                                     position, pos_symbol, pos_entry_ltp, pos_qty = "CE", sym, ltp, qty
                                     pos_option_entry_ltp = opt_ltp
 
-                            elif pe_ok and sl_pe_ok and not pe_exit_now:
+                            elif pe_ok and sl_pe_ok and not pe_exit_now and not reentry_blocked_pe:
                                 sym     = get_option_symbol(groww, atm, "PE")
                                 opt_ltp = get_option_ltp(groww, sym)
                                 lots    = calc_lots(opt_ltp, current_capital)
