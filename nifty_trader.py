@@ -8,8 +8,8 @@ ENTRY:
   - 1 position at a time; first trade needs ORB breach, subsequent trades VWAP+ST only
 
 EXIT:
-  CE position - bearish engulfing on 5m OR 3m ST(7,3) turns RED (direction > 0)
-  PE position - bullish engulfing on 5m OR 3m ST(7,3) turns GREEN (direction < 0)
+  CE position - 3m ST(7,3) turns RED (direction > 0)
+  PE position - 3m ST(7,3) turns GREEN (direction < 0)
 
 All candles: NIFTY spot (SEGMENT_CASH)
 Supertrend: Pine Script exact formula  ta.supertrend(factor=3, atrPeriod=10)
@@ -28,8 +28,8 @@ import warnings
 warnings.filterwarnings("ignore", category=DeprecationWarning)
 
 # ── credentials ───────────────────────────────────────────────────────────────
-API_KEY = "eyJraWQiOiJaTUtjVXciLCJhbGciOiJFUzI1NiJ9.eyJleHAiOjI1NjQ2MjAzODgsImlhdCI6MTc3NjIyMDM4OCwibmJmIjoxNzc2MjIwMzg4LCJzdWIiOiJ7XCJ0b2tlblJlZklkXCI6XCJmNjg0ZmJlZC03YmNmLTRlNjUtOTdjYi01MTFjOTMxZmFkYWRcIixcInZlbmRvckludGVncmF0aW9uS2V5XCI6XCJlMzFmZjIzYjA4NmI0MDZjODg3NGIyZjZkODQ5NTMxM1wiLFwidXNlckFjY291bnRJZFwiOlwiMjAwMzMwNzEtM2Q2OS00NTZmLWFkYTYtNzM3YmMwYzE4ZjI4XCIsXCJkZXZpY2VJZFwiOlwiZDM2NmM2MzItZjJmZC01MmQxLWEyNDktNGU5M2RlNjJkMGM5XCIsXCJzZXNzaW9uSWRcIjpcIjRlMDg4NGMwLTk2ZDctNGM1NC1iMjNmLWI1OTVlZDY4Y2I0NVwiLFwiYWRkaXRpb25hbERhdGFcIjpcIno1NC9NZzltdjE2WXdmb0gvS0EwYk43amd3N2Z5S1k2ZExmb0NwV0h1M1JSTkczdTlLa2pWZDNoWjU1ZStNZERhWXBOVi9UOUxIRmtQejFFQisybTdRPT1cIixcInJvbGVcIjpcImF1dGgtdG90cFwiLFwic291cmNlSXBBZGRyZXNzXCI6XCIyNDAxOjQ5MDA6MWNiOTo3YjQ2OjlkNzE6MzhmYjozYjgxOmM4NjAsMTcyLjcwLjIxOC4yNCwzNS4yNDEuMjMuMTIzXCIsXCJ0d29GYUV4cGlyeVRzXCI6MjU2NDYyMDM4ODY1MixcInZlbmRvck5hbWVcIjpcImdyb3d3QXBpXCJ9IiwiaXNzIjoiYXBleC1hdXRoLXByb2QtYXBwIn0.eSkLsB0bfFSIjTS_oC1xAwwZc6_tgQhaJxs1mJxkTfrnZNXZaAhdNhdY4O_-bhRYuFkQWUHNtGP6a4hajPPBTw"
-API_SECRET = "e43Ab-Y)ergCV431f!rr-!$c3PA42svb"
+API_KEY = "eyJraWQiOiJaTUtjVXciLCJhbGciOiJFUzI1NiJ9.eyJleHAiOjI1NjUwNTI2MDgsImlhdCI6MTc3NjY1MjYwOCwibmJmIjoxNzc2NjUyNjA4LCJzdWIiOiJ7XCJ0b2tlblJlZklkXCI6XCIwODY2MmQyNS0yNjE5LTQ0MWEtYTRkZC03MThlZThmYjQyZjNcIixcInZlbmRvckludGVncmF0aW9uS2V5XCI6XCJlMzFmZjIzYjA4NmI0MDZjODg3NGIyZjZkODQ5NTMxM1wiLFwidXNlckFjY291bnRJZFwiOlwiMjAwMzMwNzEtM2Q2OS00NTZmLWFkYTYtNzM3YmMwYzE4ZjI4XCIsXCJkZXZpY2VJZFwiOlwiZDM2NmM2MzItZjJmZC01MmQxLWEyNDktNGU5M2RlNjJkMGM5XCIsXCJzZXNzaW9uSWRcIjpcIjVmNjdiZjIzLTVhMzMtNGZhMC1hMGM5LTVmZDE1MDU1NTFlMlwiLFwiYWRkaXRpb25hbERhdGFcIjpcIno1NC9NZzltdjE2WXdmb0gvS0EwYk43amd3N2Z5S1k2ZExmb0NwV0h1M1JSTkczdTlLa2pWZDNoWjU1ZStNZERhWXBOVi9UOUxIRmtQejFFQisybTdRPT1cIixcInJvbGVcIjpcImF1dGgtdG90cFwiLFwic291cmNlSXBBZGRyZXNzXCI6XCIxMjIuMTcxLjIwLjU4LDE3Mi43MC4yMTguNzAsMzUuMjQxLjIzLjEyM1wiLFwidHdvRmFFeHBpcnlUc1wiOjI1NjUwNTI2MDgwMDYsXCJ2ZW5kb3JOYW1lXCI6XCJncm93d0FwaVwifSIsImlzcyI6ImFwZXgtYXV0aC1wcm9kLWFwcCJ9.BE782tt7GPv7bBDVGg6Cx1X7gmKgNtw5-3ji8S0F4bIUkPdzKNLn1k_RGDQOnWelkp8a0HRgnBHAp31vXELeIg"
+API_SECRET = "omW5YywxI9zj^$S0%HN3-%e8nta$KjQQ"
 
 
 # ── config ────────────────────────────────────────────────────────────────────
@@ -40,18 +40,18 @@ LOT_SIZE      = 65
 CAPITAL       = 10_000          # fixed capital per trade for position sizing (₹)
 
 # No new entries after this time (configurable)
-NO_NEW_TRADE_H = 15             # hour   (24h, IST)
-NO_NEW_TRADE_M = 0              # minute
+NO_NEW_TRADE_H = 14             # hour   (24h, IST)
+NO_NEW_TRADE_M = 30              # minute
 
 ATM_STEP      = 50
 POLL_SEC      = 5
 INTERVAL_5M   = 5
-INTERVAL_3M   = 3
+INTERVAL_3M   = 2
 
 # Supertrend parameters (Pine Script: ta.supertrend(factor, atrPeriod))
 ST5_FACTOR    = 3
 ST5_PERIOD    = 7
-ST3_FACTOR    = 3
+ST3_FACTOR    = 2
 ST3_PERIOD    = 7
 
 # Entry mode:
@@ -67,19 +67,22 @@ USE_VWAP      = True
 # ORB filter:
 #   USE_ORB = True  →  first trade requires LTP to have breached ORB high or low (default)
 #   USE_ORB = False →  ORB breach check skipped; entries allowed immediately from 9:30
-USE_ORB                = False
+USE_ORB                = True
 
-# ScalpLine filter:
-#   USE_SUPERLINE = True  →  CE entry requires ScalpLine < 0; PE entry requires ScalpLine > 0
-#                            CE exit  triggered when ScalpLine > 0
-#                            PE exit  triggered when ScalpLine < 0
-#   USE_SUPERLINE = False →  ScalpLine check skipped entirely
-USE_SUPERLINE          = True
-SUPERLINE_PERIOD       = 100   # mainperiod  (double-SMA base)
-SUPERLINE_SIGNAL       = 7     # signalperiod (fast SMA)
+# ScalpLine (SuperLine) filter mode:
+#   "ENTRY_ONLY" →  ScalpLine used only for entry filtering
+#                   CE entry requires ScalpLine < 0; PE entry requires ScalpLine > 0
+#   "EXIT_ONLY"  →  ScalpLine used only for exit filtering (default)
+#                   CE exit triggered when ScalpLine > 0; PE exit when ScalpLine < 0
+#   "BOTH"       →  ScalpLine used for both entry and exit
+#   "OFF"        →  ScalpLine check skipped entirely
+SUPERLINE_MODE         = "BOTH"   # "ENTRY_ONLY" | "EXIT_ONLY" | "BOTH" | "OFF"
+SUPERLINE_PERIOD       = 50   # mainperiod  (double-SMA base)
+SUPERLINE_SIGNAL       = 2     # signalperiod (fast SMA)
 SUPERLINE_PCT          = 1.0   # percent band width (%)
-SUPERLINE_LOOKBACK_DAYS = 3    # days of 5m history to fetch for ScalpLine warmup
-                                # 3 days ≈ 225 bars, enough for period=100
+SUPERLINE_INTERVAL     = 5     # candle timeframe for ScalpLine: 5 (5m) or 1 (1m)
+SUPERLINE_LOOKBACK_DAYS = 3    # days of history to fetch for ScalpLine warmup
+                                # 3 days × 75 bars/day (5m) ≈ 225 bars  |  × 375 bars/day (1m) ≈ 1125 bars
 ST_WARMUP_LOOKBACK_DAYS = 3    # days of 5m/3m history to pre-fetch so ST is ready at 9:30
 
 # VWAP volume fallback: futures candles used when spot has no volume
@@ -231,15 +234,6 @@ def pine_supertrend(candles, factor, atr_period):
     return val, d, label
 
 
-def is_bearish_engulfing(candles):
-    if len(candles) < 2:
-        return False
-    prev = candles[-2]
-    curr = candles[-1]
-    po, pc = float(prev[1]), float(prev[4])
-    co, cc = float(curr[1]), float(curr[4])
-    return pc > po and cc < co and co >= pc and cc <= po
-
 import pandas as pd
 
 def supertrend1(candles, atr_period=10, multiplier=3.0):
@@ -334,16 +328,6 @@ def supertrend1(candles, atr_period=10, multiplier=3.0):
         "Sell":       sell_signal,
     })
     return result[["supertrend", "trend", "Buy", "Sell"]]
-
-def is_bullish_engulfing(candles):
-    if len(candles) < 2:
-        return False
-    prev = candles[-2]
-    curr = candles[-1]
-    po, pc = float(prev[1]), float(prev[4])
-    co, cc = float(curr[1]), float(curr[4])
-    return pc < po and cc > co and co <= pc and cc >= po
-
 
 def calculate_scalp_line(candles, main_period=100, signal_period=7, percent=1.0):
     """
@@ -618,8 +602,9 @@ def main():
     last_3m_cb            = None
     candles_5m            = []
     candles_3m            = []
-    candles_scalp         = []         # multi-day 5m candles for ScalpLine + ST5 warmup
+    candles_scalp         = []         # multi-day 5m candles for ST5 warmup
     candles_scalp_3m      = []         # multi-day 3m candles for ST3 warmup
+    candles_scalp_sl      = []         # multi-day candles for ScalpLine (SUPERLINE_INTERVAL)
     vwap_candles_5m       = []         # spot or futures, whichever has volume
     prev_3m_dir           = None
     prev_st5_dir          = None
@@ -650,6 +635,7 @@ def main():
                 last_3m_cb         = None
                 candles_scalp      = []
                 candles_scalp_3m   = []
+                candles_scalp_sl   = []
                 hist_fetched       = False
                 orb_high           = None
                 orb_low            = None
@@ -755,7 +741,7 @@ def main():
             # ScalpLine — uses multi-day candles so it's warmed up from the start
             scalp_line = (calculate_scalp_line(candles_scalp, SUPERLINE_PERIOD,
                                                SUPERLINE_SIGNAL, SUPERLINE_PCT)
-                          if USE_SUPERLINE else None)
+                          if SUPERLINE_MODE != "OFF" else None)
 
             # display strings
             src_tag  = "[SPOT]"
@@ -764,9 +750,9 @@ def main():
                         else f"warming{src_tag}")
             st3_str  = (f"{st3_val:.2f}({st3_dir}){src_tag}" if st3_val is not None
                         else f"warming{src_tag}")
-            sl_str   = (f"SL:{scalp_line:+.4f}" if scalp_line is not None
-                        else ("SL:warming(pass)" if USE_SUPERLINE else "SL:OFF"))
-            if USE_SUPERLINE and scalp_line is None:
+            sl_str   = (f"SL:{scalp_line:+.4f}({SUPERLINE_MODE})" if scalp_line is not None
+                        else (f"SL:warming(pass)({SUPERLINE_MODE})" if SUPERLINE_MODE != "OFF" else "SL:OFF"))
+            if SUPERLINE_MODE != "OFF" and scalp_line is None:
                 import math as _math
                 _p1 = _math.ceil(SUPERLINE_PERIOD / 2)
                 _p2 = _math.floor(SUPERLINE_PERIOD / 2) + 1
@@ -792,19 +778,15 @@ def main():
                 exit_reason = None
 
                 if position == "CE":
-                    if is_bearish_engulfing(candles_5m):
-                        exit_reason = "Bearish engulfing (5m)"
-                    elif st3_dir == "SELL" and prev_3m_dir == "BUY":
+                    if st3_dir == "SELL" and prev_3m_dir == "BUY":
                         exit_reason = "3m ST turned RED (SELL)"
-                    elif USE_SUPERLINE and scalp_line is not None and scalp_line > 0:
+                    elif SUPERLINE_MODE in ("EXIT_ONLY", "BOTH") and scalp_line is not None and scalp_line > 0:
                         exit_reason = f"ScalpLine > 0 ({scalp_line:+.4f}) — CE exit"
 
                 elif position == "PE":
-                    if is_bullish_engulfing(candles_5m):
-                        exit_reason = "Bullish engulfing (5m)"
-                    elif st3_dir == "BUY" and prev_3m_dir == "SELL":
+                    if st3_dir == "BUY" and prev_3m_dir == "SELL":
                         exit_reason = "3m ST turned GREEN (BUY)"
-                    elif USE_SUPERLINE and scalp_line is not None and scalp_line < 0:
+                    elif SUPERLINE_MODE in ("EXIT_ONLY", "BOTH") and scalp_line is not None and scalp_line < 0:
                         exit_reason = f"ScalpLine < 0 ({scalp_line:+.4f}) — PE exit"
 
                 if exit_reason:
@@ -880,12 +862,13 @@ def main():
                         vwap_pe_ok = (last_close < vwap) if USE_VWAP else True
 
                         # Don't enter if exit condition is already active
-                        ce_exit_now = is_bearish_engulfing(candles_5m) or st3_dir == "SELL"
-                        pe_exit_now = is_bullish_engulfing(candles_5m) or st3_dir == "BUY"
+                        ce_exit_now = st3_dir == "SELL"
+                        pe_exit_now = st3_dir == "BUY"
 
                         # ScalpLine entry filter — if still warming, bypass (pass-through)
-                        sl_ce_ok = (not USE_SUPERLINE or scalp_line is None or scalp_line < 0)
-                        sl_pe_ok = (not USE_SUPERLINE or scalp_line is None or scalp_line > 0)
+                        _sl_entry = SUPERLINE_MODE in ("ENTRY_ONLY", "BOTH")
+                        sl_ce_ok = (not _sl_entry or scalp_line is None or scalp_line < 0)
+                        sl_pe_ok = (not _sl_entry or scalp_line is None or scalp_line > 0)
 
                         if (not USE_ORB or orb_breached) and vwap_ce_ok and ce_st5_ok and sl_ce_ok and not ce_exit_now:
                             sym     = get_option_symbol(groww, atm, "CE")
@@ -928,12 +911,13 @@ def main():
                             mode_tag = "WAIT=1(flip)" if WAIT else "WAIT=0(immed)"
 
                             # Don't enter if exit condition is already active
-                            ce_exit_now = is_bearish_engulfing(candles_5m) or st3_dir == "SELL"
-                            pe_exit_now = is_bullish_engulfing(candles_5m) or st3_dir == "BUY"
+                            ce_exit_now = st3_dir == "SELL"
+                            pe_exit_now = st3_dir == "BUY"
 
                             # ScalpLine entry filter — if still warming, bypass (pass-through)
-                            sl_ce_ok = (not USE_SUPERLINE or scalp_line is None or scalp_line < 0)
-                            sl_pe_ok = (not USE_SUPERLINE or scalp_line is None or scalp_line > 0)
+                            _sl_entry = SUPERLINE_MODE in ("ENTRY_ONLY", "BOTH")
+                            sl_ce_ok = (not _sl_entry or scalp_line is None or scalp_line < 0)
+                            sl_pe_ok = (not _sl_entry or scalp_line is None or scalp_line > 0)
 
                             if ce_ok and sl_ce_ok and not ce_exit_now:
                                 sym     = get_option_symbol(groww, atm, "CE")
